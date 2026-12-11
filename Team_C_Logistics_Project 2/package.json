@@ -1,0 +1,10 @@
+{
+  "name": "cloudroute-team-c",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CloudRoute courier logistics and parcel tracking app",
+  "main": "server/index.js",
+  "scripts": { "start": "node server/index.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "express": "^4.21.2", "pg": "^8.13.1", "nodemailer": "^6.10.0" }
+}

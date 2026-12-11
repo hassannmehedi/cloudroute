@@ -1,0 +1,58 @@
+CLOUDROUTE — PROFESSIONAL VIDEO SCRIPTS
+
+ADVERTISEMENT (approx. 68 seconds)
+
+Scene 1: A DELIVERY DAY BEGINS
+On-screen: Customers wait. Dispatchers search. Drivers need clear instructions.
+Voice: Every delivery starts with a promise. But when updates are scattered across calls and messages, keeping that promise becomes difficult.
+
+Scene 2: THE DISPATCHER'S PROBLEM
+On-screen: Dispatcher: “I need one clear view of every parcel and every driver.”
+Voice: Dispatcher: I have customers calling, drivers on the road, and no single view of what is happening. I need one place to see every parcel and every update.
+
+Scene 3: THE CUSTOMER IS WAITING
+On-screen: Customer: “Where is my parcel? I just need a reliable update.”
+Voice: Customer: I should not have to call again and again. I want to enter my tracking number and see where my parcel is.
+
+Scene 4: THE DRIVER IS ON THE MOVE
+On-screen: Courier: “Give me a simple way to update each delivery.”
+Voice: Courier: I am on the road. I need a simple way to view my assigned stops, update the delivery status, and record proof when I finish.
+
+Scene 5: MEET CLOUDROUTE
+On-screen: One connected workflow for dispatch, drivers and customers.
+Voice: Meet CloudRoute, a smart logistics and parcel tracking platform. Dispatchers manage the board, drivers update delivery outcomes, and customers follow their parcels through a tracking link.
+
+Scene 6: EVERY PARCEL. CLEARER PROGRESS.
+On-screen: Visibility at every step — from dispatch to doorstep.
+Voice: With delivery updates, proof of delivery, customer tracking, and daily performance insights, CloudRoute helps teams work with greater visibility. CloudRoute. Every parcel, clearer progress.
+
+
+FULL WEBSITE TUTORIAL (approx. 4 minutes)
+
+Section 1: 01  WELCOME TO CLOUDROUTE
+On-screen: Start with the operations overview and the main navigation.
+Voice: Welcome to CloudRoute, the smart logistics and parcel tracking platform. In this tutorial, we will explore the complete website from the first dashboard to the final architecture view. Use the left navigation panel to move between Overview, Dispatcher Board, Driver Portal, Customer Tracking, Analytics, Video Academy, and Cloud Architecture. The dashboard gives the operations team a quick picture of the delivery network and its current activity.
+
+Section 2: 02  DISPATCHER BOARD
+On-screen: Review parcel records, search tracking IDs and manage the manifest.
+Voice: Select Dispatcher Board from the navigation. This is the central workspace for the operations team. Here you can review tracking IDs, customer names, delivery addresses, assigned drivers, parcel statuses, and the latest update. Use the search field to locate a parcel quickly. The manifest import function is designed for partner shop CSV files. After importing a valid manifest, the new parcel records can be reviewed in this board before dispatch.
+
+Section 3: 03  DRIVER PORTAL
+On-screen: Choose a stop, record the delivery outcome and add proof.
+Voice: Now open the Driver Portal. This screen is designed for delivery staff working in the field. A driver selects an assigned parcel or stop, checks the recipient and destination, and attempts the delivery. When the parcel is handed over, add a proof of delivery note and choose Mark Delivered. If the customer is unavailable, record a failed attempt. The driver can also update a parcel as In Transit. These status updates help the dispatcher and customer stay informed.
+
+Section 4: 04  CUSTOMER TRACKING
+On-screen: Customers can check parcel progress using a tracking ID.
+Voice: Next, open Customer Tracking. This is the customer-facing part of the platform. A customer enters the parcel tracking ID and selects Track Parcel. The page displays the matching parcel and its delivery progress, including the current status and available proof information. The intended experience is simple and does not require the customer to create an account. This reduces routine where-is-my-parcel calls and gives recipients a convenient self-service option.
+
+Section 5: 05  ANALYTICS AND REPORTS
+On-screen: Understand delivery performance and export the daily report.
+Voice: Choose Analytics and Reports to review operational performance. The dashboard summarizes parcel volume, delivery completion, failed deliveries, parcels in transit, and proof coverage. These indicators help the team identify issues and understand the daily workload. The daily report can be exported as a CSV file for further review or record keeping. Remember that the figures shown in this demonstration come from sample project data, not from a live courier network.
+
+Section 6: 06  CLOUD ARCHITECTURE
+On-screen: Follow the flow from web clients to the API, database and services.
+Voice: The Cloud Architecture section explains how the platform components fit together. Dispatcher, driver, and customer interfaces communicate with the application through a secure HTTPS API. The API validates requests and stores parcel and delivery event information in the database. Event processing supports reliable updates and helps prevent duplicate events. Notification services can send status messages through SMS or email providers. Supporting cloud services include storage, monitoring, backups, encryption, and scalable hosting.
+
+Section 7: 07  VIDEO ACADEMY AND FINAL REVIEW
+On-screen: Find the tutorial and story advertisement inside the learning hub.
+Voice: Finally, open the Video Academy. This section brings the product learning materials together in one place. You can watch the full website walkthrough and the CloudRoute story advertisement. The advertisement introduces the delivery visibility problem and explains how the platform connects dispatchers, drivers, and customers. That completes our tour of the seven main website areas. Thank you for watching this CloudRoute tutorial. You are now ready to explore the system and demonstrate its main workflow.

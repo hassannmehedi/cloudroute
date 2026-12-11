@@ -1,0 +1,177 @@
+const express = require('express');
+const path = require('path');
+const crypto = require('crypto');
+const { Pool } = require('pg');
+const nodemailer = require('nodemailer');
+
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+app.use(express.static(path.join(__dirname, '..', 'public')));
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false });
+const PORT = process.env.PORT || 3000;
+const realNotificationsEnabled = process.env.ENABLE_REAL_NOTIFICATIONS === 'true';
+
+function emailTransport() {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+  });
+}
+
+async function sendSms(to, body) {
+  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: token, TWILIO_FROM_NUMBER: from } = process.env;
+  if (!sid || !token || !from) throw new Error('Twilio SMS is not configured');
+  const auth = Buffer.from(`${sid}:${token}`).toString('base64');
+  const form = new URLSearchParams({ To: to, From: from, Body: body });
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST', headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || `Twilio request failed (${response.status})`);
+  return data.sid || '';
+}
+
+async function recordAndSend({ eventKey, trackingId, email, phone, customer, status, proof }) {
+  const message = `CloudRoute update: parcel ${trackingId} is now ${status}.${proof ? ` Note: ${proof}` : ''}`;
+  // The event-level row is unique; repeated delivery events with the same eventKey never fan out again.
+  await pool.query('INSERT INTO notification_log(event_key,tracking_id,message) VALUES($1,$2,$3) ON CONFLICT(event_key) DO NOTHING', [eventKey, trackingId, message]);
+  if (!realNotificationsEnabled) return { mode: 'simulated', sent: 0 };
+  let sent = 0;
+  const tasks = [
+    { channel: 'email', recipient: email, configured: !!emailTransport() },
+    { channel: 'sms', recipient: phone, configured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER) }
+  ];
+  for (const task of tasks) {
+    if (!task.recipient) continue;
+    const claim = await pool.query(
+      `INSERT INTO notification_deliveries(event_key,tracking_id,channel,recipient,delivery_status)
+       VALUES($1,$2,$3,$4,$5) ON CONFLICT(event_key,channel) DO NOTHING RETURNING id`,
+      [eventKey, trackingId, task.channel, task.recipient, task.configured ? 'pending' : 'skipped']
+    );
+    if (!claim.rowCount || !task.configured) continue;
+    try {
+      let providerId = '';
+      if (task.channel === 'email') {
+        const transport = emailTransport();
+        const info = await transport.sendMail({
+          from: process.env.MAIL_FROM || process.env.SMTP_USER,
+          to: task.recipient,
+          subject: `CloudRoute parcel ${trackingId}: ${status}`,
+          text: `${customer ? `Hello ${customer},\n\n` : ''}${message}\n\nTrack your parcel${process.env.PUBLIC_BASE_URL ? `: ${process.env.PUBLIC_BASE_URL}/?tracking=${encodeURIComponent(trackingId)}` : ' using the tracking link from your sender'}.\n\nCloudRoute`
+        });
+        providerId = info.messageId || '';
+      } else {
+        providerId = await sendSms(task.recipient, message);
+      }
+      await pool.query("UPDATE notification_deliveries SET delivery_status='sent',provider_id=$1 WHERE id=$2", [providerId, claim.rows[0].id]);
+      sent++;
+    } catch (err) {
+      await pool.query("UPDATE notification_deliveries SET delivery_status='failed',error_message=$1 WHERE id=$2", [String(err.message || err).slice(0, 1000), claim.rows[0].id]);
+    }
+  }
+  return { mode: 'real', sent };
+}
+
+async function init() {
+  const fs = require('fs');
+  await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  const count = await pool.query('SELECT COUNT(*)::int AS n FROM parcels');
+  if (!count.rows[0].n) {
+    const samples = [
+      ['CR-1001','Mina Rahman','Dhanmondi, Dhaka','Driver A','Delivered','Received by customer'],
+      ['CR-1002','Rafi Ahmed','Uttara, Dhaka','Driver B','In Transit',''],
+      ['CR-1003','Nusrat Jahan','Mirpur, Dhaka','Driver A','Delivered','Handed to reception'],
+      ['CR-1004','Tanvir Hasan','Banani, Dhaka','Driver C','Failed','Customer unavailable'],
+      ['CR-1005','Sadia Islam','Mohakhali, Dhaka','Driver B','In Transit',''],
+      ['CR-1006','Imran Hossain','Gulshan, Dhaka','Driver C','Pending','']
+    ];
+    for (const p of samples) await pool.query('INSERT INTO parcels(tracking_id,customer_name,address,driver_name,status,proof_note) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', p);
+  }
+}
+
+app.get('/api/health', async (_req,res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok:true, service:'CloudRoute API', database:'connected', notifications: realNotificationsEnabled ? 'real-enabled' : 'simulated' }); }
+  catch(e) { res.status(503).json({ ok:false, error:'Database unavailable' }); }
+});
+app.get('/api/notifications/config', (_req,res) => res.json({
+  enabled: realNotificationsEnabled,
+  emailConfigured: !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS),
+  smsConfigured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER)
+}));
+app.get('/api/parcels', async (_req,res) => {
+  try { const q=await pool.query('SELECT tracking_id AS "trackingId", customer_name AS customer, address, driver_name AS driver, status, proof_note AS proof, updated_at AS updated FROM parcels ORDER BY updated_at DESC'); res.json(q.rows); }
+  catch(e){ res.status(500).json({error:'Could not load parcels'}); }
+});
+app.get('/api/track/:trackingId', async (req,res) => {
+  try {
+    const q=await pool.query('SELECT tracking_id AS "trackingId", status, address, proof_note AS proof, updated_at AS updated FROM parcels WHERE UPPER(tracking_id)=UPPER($1)',[req.params.trackingId]);
+    if(!q.rowCount) return res.status(404).json({error:'Parcel not found'});
+    const events=await pool.query('SELECT status,proof_note AS proof,created_at AS at FROM delivery_events WHERE tracking_id=$1 ORDER BY created_at ASC',[q.rows[0].trackingId]);
+    res.json({...q.rows[0],events:events.rows});
+  } catch(e){ res.status(500).json({error:'Tracking lookup failed'}); }
+});
+app.post('/api/parcels', async (req,res) => {
+  const {trackingId,customer,address,driver='Unassigned',status='Pending',email='',phone=''}=req.body||{};
+  if(!trackingId||!customer||!address) return res.status(400).json({error:'trackingId, customer and address are required'});
+  try {
+    const q=await pool.query('INSERT INTO parcels(tracking_id,customer_name,address,driver_name,status,customer_email,customer_phone) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING tracking_id AS "trackingId"',[trackingId,customer,address,driver,status,email,phone]);
+    res.status(201).json(q.rows[0]);
+  } catch(e){ res.status(409).json({error:'Tracking ID already exists or input is invalid'}); }
+});
+app.patch('/api/parcels/:trackingId/status', async (req,res) => {
+  const {status,proof='',eventKey}=req.body||{};
+  const allowed=['Pending','In Transit','Delivered','Failed'];
+  if(!allowed.includes(status)) return res.status(400).json({error:'Invalid delivery status'});
+  const key=eventKey||crypto.randomUUID(); const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const p=await client.query('SELECT tracking_id,customer_name,customer_email,customer_phone FROM parcels WHERE UPPER(tracking_id)=UPPER($1) FOR UPDATE',[req.params.trackingId]);
+    if(!p.rowCount){ await client.query('ROLLBACK'); return res.status(404).json({error:'Parcel not found'}); }
+    const parcel=p.rows[0];
+    const ev=await client.query('INSERT INTO delivery_events(event_key,tracking_id,status,proof_note) VALUES($1,$2,$3,$4) ON CONFLICT(event_key) DO NOTHING RETURNING id',[key,parcel.tracking_id,status,proof]);
+    if(ev.rowCount) await client.query('UPDATE parcels SET status=$1,proof_note=$2,updated_at=NOW() WHERE tracking_id=$3',[status,proof,parcel.tracking_id]);
+    const out=await client.query('SELECT tracking_id AS "trackingId",status,proof_note AS proof,updated_at AS updated FROM parcels WHERE tracking_id=$1',[parcel.tracking_id]);
+    await client.query('COMMIT');
+    let notification={mode:'duplicate-ignored',sent:0};
+    if(ev.rowCount) {
+      try { notification=await recordAndSend({eventKey:key,trackingId:parcel.tracking_id,email:parcel.customer_email,phone:parcel.customer_phone,customer:parcel.customer_name,status,proof}); }
+      catch(err) { notification={mode:'queued-error',sent:0,error:String(err.message||err)}; }
+    }
+    res.json({...out.rows[0],duplicateEvent:!ev.rowCount,notification});
+  } catch(e){ await client.query('ROLLBACK'); res.status(500).json({error:'Could not update parcel status'}); }
+  finally { client.release(); }
+});
+app.post('/api/manifest', async (req,res) => {
+  const rows=req.body?.rows;
+  if(!Array.isArray(rows)||rows.length>1000) return res.status(400).json({error:'Provide a rows array (maximum 1000 records)'});
+  const client=await pool.connect(); let imported=0,skipped=0;
+  try {
+    await client.query('BEGIN');
+    for(const r of rows){
+      if(!r.trackingId||!r.customer||!r.address){skipped++;continue;}
+      const q=await client.query('INSERT INTO parcels(tracking_id,customer_name,address,driver_name,status,customer_email,customer_phone) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tracking_id) DO NOTHING',[r.trackingId,r.customer,r.address,r.driver||'Unassigned',r.status||'Pending',r.email||'',r.phone||'']);
+      q.rowCount?imported++:skipped++;
+    }
+    await client.query('COMMIT'); res.json({imported,skipped});
+  } catch(e){ await client.query('ROLLBACK'); res.status(500).json({error:'Manifest import failed'}); }
+  finally { client.release(); }
+});
+app.get('/api/reports/daily', async (_req,res) => {
+  try { const q=await pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER(WHERE status='Delivered')::int AS delivered, COUNT(*) FILTER(WHERE status='Failed')::int AS failed, COUNT(*) FILTER(WHERE status='In Transit')::int AS in_transit, COUNT(*) FILTER(WHERE proof_note<>'')::int AS proof_records FROM parcels WHERE created_at::date=CURRENT_DATE"); res.json(q.rows[0]); }
+  catch(e){ res.status(500).json({error:'Could not generate report'}); }
+});
+app.get('/api/notifications', async (_req,res) => {
+  try {
+    const q=await pool.query(`SELECT n.tracking_id AS "trackingId",n.message,n.created_at AS created,
+      COALESCE(json_agg(json_build_object('channel',d.channel,'status',d.delivery_status,'recipient',d.recipient,'error',d.error_message)) FILTER (WHERE d.id IS NOT NULL),'[]') AS deliveries
+      FROM notification_log n LEFT JOIN notification_deliveries d ON d.event_key=n.event_key
+      GROUP BY n.id ORDER BY n.created_at DESC LIMIT 100`);
+    res.json(q.rows);
+  } catch(e){ res.status(500).json({error:'Could not load notifications'}); }
+});
+app.get('*', (_req,res)=>res.sendFile(path.join(__dirname,'..','public','index.html')));
+
+init().then(()=>app.listen(PORT,()=>console.log(`CloudRoute listening on ${PORT}`))).catch(e=>{console.error('Startup failed:',e.message);process.exit(1);});
