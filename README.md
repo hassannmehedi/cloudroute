@@ -7,6 +7,7 @@ Configure these secrets in the Render service environment before using the admin
 - `ADMIN_PASSWORD`: admin sign-in password, at least 16 characters.
 - `ADMIN_SESSION_SECRET`: random session-signing secret, at least 32 characters.
 - `DRIVER_LOCATION_TOKENS`: JSON object mapping each exact driver name to a unique token of at least 32 characters, for example `{"Driver A":"replace-with-a-private-token-1234567890"}`.
+- `DATABASE_URL`: PostgreSQL connection string. Render supplies this when the Postgres database is linked.
 
 Generate private values with a password manager or `openssl rand -hex 32`. Do not put real secrets in source control. The Render Blueprint declares these values as `sync: false`, so they must be supplied in the service dashboard.
 

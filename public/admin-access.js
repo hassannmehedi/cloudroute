@@ -59,6 +59,11 @@
     tokenField.style.cssText = 'flex:1;min-width:220px;margin:0 0 12px';
     tokenField.innerHTML = '<label for="driverLocationToken">DRIVER GPS TOKEN</label><input id="driverLocationToken" type="password" autocomplete="off" placeholder="Provided by your dispatcher">';
     geoControls.before(tokenField);
+    const trackingField = document.createElement('div');
+    trackingField.className = 'field';
+    trackingField.style.cssText = 'flex:1;min-width:220px;margin:0 0 12px';
+    trackingField.innerHTML = '<label for="activeTrackingId">ACTIVE TRACKING ID</label><input id="activeTrackingId" type="text" autocomplete="off" maxlength="100" placeholder="For example, CR-1002">';
+    geoControls.before(trackingField);
   }
 
   const overviewHint = $('overviewLocationMap')?.closest('.card')?.querySelector('.cardhint');
@@ -215,12 +220,20 @@
     return $('driverLocationToken')?.value.trim() || '';
   }
 
+  function activeTrackingId() {
+    return $('activeTrackingId')?.value.trim() || '';
+  }
+
   function selectedStop() {
+    const trackingId = activeTrackingId();
     const select = $('driverSelect');
     const option = select?.selectedOptions?.[0];
     if (!option?.value) return null;
-    const match = option.textContent.match(/^(.+?)\s+—/);
-    return { trackingId: option.value, status: option.textContent.match(/\(([^()]*)\)\s*$/)?.[1] || '', driver: match?.[1] || '' };
+    const status = option.textContent.match(/\(([^()]*)\)\s*$/)?.[1] || '';
+    if (trackingId && trackingId.toUpperCase() !== option.value.toUpperCase()) {
+      return { trackingId, status: '', driver: '' };
+    }
+    return { trackingId: option.value, status, driver: '' };
   }
 
   async function loadDriverStops() {
@@ -234,11 +247,19 @@
       `<option value="${escapeHtml(stop.trackingId)}">${escapeHtml(stop.trackingId)} — ${escapeHtml(stop.customer)} (${escapeHtml(stop.status)})</option>`
     ).join('') || '<option value="">No parcels assigned to this driver</option>';
     if (stops.some(stop => stop.trackingId === previous)) $('driverSelect').value = previous;
+    if (!activeTrackingId() && stops.length) {
+      const firstInTransit = stops.find(stop => stop.status === 'In Transit') || stops[0];
+      if (firstInTransit) $('activeTrackingId').value = firstInTransit.trackingId;
+    }
     return stops;
   }
 
   $('driverLocationToken')?.addEventListener('change', () => {
     loadDriverStops().catch(error => window.toast?.(`Could not load driver stops: ${error.message}`));
+  });
+
+  $('driverSelect')?.addEventListener('change', () => {
+    if ($('driverSelect').value) $('activeTrackingId').value = $('driverSelect').value;
   });
 
   window.updateDriver = async status => {
@@ -292,6 +313,21 @@
     if (!moved && now - lastSentAt < 15000) return;
     const stop = selectedStop();
     if (!stop) return;
+    if (!stop.trackingId) return window.toast?.('Enter the active tracking ID before sharing.');
+    if (!stop.status && activeTrackingId()) {
+      const stops = await loadDriverStops();
+      const match = stops.find(parcel => parcel.trackingId.toUpperCase() === stop.trackingId.toUpperCase());
+      if (!match || match.status !== 'In Transit') {
+        window.stopLiveLocation();
+        window.toast?.('The active tracking ID must belong to this driver and be In Transit.');
+        return;
+      }
+    }
+    if (stop.status && stop.status !== 'In Transit') {
+      window.stopLiveLocation();
+      window.toast?.('Select an in-transit parcel before sharing location.');
+      return;
+    }
     lastAttemptAt = now;
     sendingLocation = true;
     try {
@@ -365,7 +401,13 @@
         return window.toast?.(`Could not check GPS sharing setup: ${error.message}`);
       }
       const stop = selectedStop();
-      if (!stop || stop.status !== 'In Transit') return window.toast?.('Select an in-transit parcel assigned to your driver.');
+      if (!activeTrackingId()) return window.toast?.('Enter the active tracking ID for the parcel you are delivering.');
+      const matchedStop = (await loadDriverStops()).find(parcel =>
+        parcel.trackingId.toUpperCase() === activeTrackingId().toUpperCase()
+      );
+      if (!matchedStop || matchedStop.status !== 'In Transit') {
+        return window.toast?.('The active tracking ID must belong to this driver and be In Transit.');
+      }
       shareEnabled = true;
       lastSentPosition = null;
       lastSentAt = 0;
