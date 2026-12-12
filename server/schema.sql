@@ -45,3 +45,13 @@ CREATE TABLE IF NOT EXISTS notification_deliveries (
   UNIQUE(event_key, channel)
 );
 CREATE INDEX IF NOT EXISTS notification_deliveries_created_idx ON notification_deliveries(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS driver_locations (
+  driver_name TEXT PRIMARY KEY,
+  tracking_id TEXT NOT NULL REFERENCES parcels(tracking_id) ON DELETE CASCADE,
+  latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+  accuracy DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (accuracy >= 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS driver_locations_updated_idx ON driver_locations(updated_at DESC);

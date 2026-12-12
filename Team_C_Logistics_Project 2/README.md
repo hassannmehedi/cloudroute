@@ -23,6 +23,17 @@ If providers are not configured, notifications remain simulated. Real sends are 
 ## Render deployment
 `render.yaml` describes a Node web service and PostgreSQL database in Singapore. Connect a Git repository containing this project to Render, review current plan availability and any charges, then create/sync the Blueprint. Add SMTP/Twilio secrets in Render Environment settings, verify sender identities and test using consenting test recipients, then set `ENABLE_REAL_NOTIFICATIONS=true`.
 
+## Secure dispatcher reports and shared driver GPS
+Configure these secrets in the Render service environment before using the admin report or shared GPS features:
+
+- `ADMIN_PASSWORD`: admin sign-in password, at least 16 characters.
+- `ADMIN_SESSION_SECRET`: random session-signing secret, at least 32 characters.
+- `DRIVER_LOCATION_TOKENS`: JSON object mapping each exact driver name to a unique token of at least 32 characters, for example `{"Driver A":"replace-with-a-private-token-1234567890"}`.
+
+Generate private values with a password manager or `openssl rand -hex 32`. Do not put real secrets in source control. The Render Blueprint declares these values as `sync: false`, so they must be supplied in the service dashboard.
+
+After redeploying, an admin signs in from Overview to view today's failed-attempt proof and the dispatcher GPS map. Each driver enters their assigned token in Driver Portal, selects one of their in-transit parcels, and explicitly starts location sharing. The server verifies that the token's driver owns the selected parcel. GPS is removed immediately when sharing is stopped; unattended fixes are hidden after two minutes and purged after 15 minutes (within one cleanup interval). Customer tracking links remain no-login.
+
 ## Included workflows
 - Public no-login parcel tracking
 - Dispatcher board and driver status updates
@@ -32,4 +43,4 @@ If providers are not configured, notifications remain simulated. Real sends are 
 - Three client acceptance scenarios
 
 ## Production hardening still required
-Add authentication and role-based access control, request rate limits, consent/opt-out management, phone/email validation, proof-image object storage, webhook-based delivery receipts, durable offline driver sync, monitoring, backups and load tests before real commercial use. The current app is a student project prototype and should not be used for sensitive customer data without those controls.
+Expand account lifecycle management and role-based access for all operational roles; add broader request rate limits, consent/opt-out management, phone/email validation, proof-image object storage, webhook-based delivery receipts, durable offline driver sync, monitoring, backups and load tests before real commercial use. The current app is a student project prototype and should not be used for sensitive customer data without those controls.
