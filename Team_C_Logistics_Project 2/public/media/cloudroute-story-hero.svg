@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="700" viewBox="0 0 1600 700" role="img" aria-labelledby="title desc">
+  <title id="title">CloudRoute connected logistics network</title>
+  <desc id="desc">A delivery van follows connected routes between warehouses and delivery locations.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#091e35"/>
+      <stop offset="0.55" stop-color="#123e61"/>
+      <stop offset="1" stop-color="#1da4b3"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#06182a" flood-opacity=".32"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="700" rx="32" fill="url(#bg)"/>
+  <circle cx="1320" cy="135" r="210" fill="#52cfd2" opacity=".08"/>
+  <circle cx="1320" cy="135" r="145" fill="none" stroke="#86e6df" stroke-width="2" opacity=".16"/>
+  <path d="M0 530 C250 470 390 610 650 520 C890 438 1040 505 1600 390 L1600 700 L0 700 Z" fill="#09243a" opacity=".55"/>
+  <g fill="none" stroke="#87e8e1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".72">
+    <path d="M170 520 C340 500 410 390 560 410 S820 470 930 330"/>
+    <path d="M930 330 C1080 195 1230 300 1390 205"/>
+  </g>
+  <g fill="#07182a" stroke="#86e8e1" stroke-width="10" filter="url(#shadow)">
+    <circle cx="170" cy="520" r="42"/>
+    <circle cx="560" cy="410" r="42"/>
+    <circle cx="930" cy="330" r="42"/>
+    <circle cx="1390" cy="205" r="42"/>
+  </g>
+  <g fill="#86e8e1">
+    <circle cx="170" cy="520" r="14"/>
+    <circle cx="560" cy="410" r="14"/>
+    <circle cx="930" cy="330" r="14"/>
+    <circle cx="1390" cy="205" r="14"/>
+  </g>
+  <g transform="translate(675 350)" filter="url(#shadow)">
+    <rect x="0" y="70" width="330" height="150" rx="28" fill="#f7fbfc"/>
+    <path d="M330 110 H420 L470 175 V220 H330 Z" fill="#dff5f4"/>
+    <path d="M430 142 H385 V183 H456 Z" fill="#67b6c5"/>
+    <rect x="25" y="95" width="250" height="12" rx="6" fill="#2db2bf"/>
+    <rect x="25" y="125" width="180" height="12" rx="6" fill="#a6c3d0"/>
+    <circle cx="88" cy="220" r="38" fill="#091e35"/>
+    <circle cx="88" cy="220" r="16" fill="#a9cbd3"/>
+    <circle cx="405" cy="220" r="38" fill="#091e35"/>
+    <circle cx="405" cy="220" r="16" fill="#a9cbd3"/>
+    <text x="95" y="174" fill="#173d5d" font-family="Arial, sans-serif" font-size="40" font-weight="700">CLOUD</text>
+    <text x="215" y="174" fill="#22aaba" font-family="Arial, sans-serif" font-size="40" font-weight="700">ROUTE</text>
+  </g>
+  <g fill="#fff" font-family="Arial, sans-serif">
+    <text x="95" y="115" font-size="25" letter-spacing="5" opacity=".76">CONNECTED DELIVERY NETWORK</text>
+    <text x="95" y="170" font-size="54" font-weight="700">Moving parcels. Keeping people informed.</text>
+  </g>
+</svg>
