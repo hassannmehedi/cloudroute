@@ -41,8 +41,8 @@
     <circle cx="88" cy="220" r="16" fill="#a9cbd3"/>
     <circle cx="405" cy="220" r="38" fill="#091e35"/>
     <circle cx="405" cy="220" r="16" fill="#a9cbd3"/>
-    <text x="95" y="174" fill="#173d5d" font-family="Arial, sans-serif" font-size="40" font-weight="700">CLOUD</text>
-    <text x="215" y="174" fill="#22aaba" font-family="Arial, sans-serif" font-size="40" font-weight="700">ROUTE</text>
+    <text x="35" y="174" fill="#173d5d" font-family="Arial, sans-serif" font-size="38" font-weight="700">CLOUD</text>
+    <text x="235" y="174" fill="#22aaba" font-family="Arial, sans-serif" font-size="38" font-weight="700">ROUTE</text>
   </g>
   <g fill="#fff" font-family="Arial, sans-serif">
     <text x="95" y="115" font-size="25" letter-spacing="5" opacity=".76">CONNECTED DELIVERY NETWORK</text>

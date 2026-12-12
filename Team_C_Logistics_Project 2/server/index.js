@@ -81,7 +81,7 @@ async function init() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
   const count = await pool.query('SELECT COUNT(*)::int AS n FROM parcels');
   if (!count.rows[0].n) {
-    const samples = [
+    const initialParcels = [
       ['CR-1001','Mina Rahman','Dhanmondi, Dhaka','Driver A','Delivered','Received by customer'],
       ['CR-1002','Rafi Ahmed','Uttara, Dhaka','Driver B','In Transit',''],
       ['CR-1003','Nusrat Jahan','Mirpur, Dhaka','Driver A','Delivered','Handed to reception'],
@@ -89,7 +89,14 @@ async function init() {
       ['CR-1005','Sadia Islam','Mohakhali, Dhaka','Driver B','In Transit',''],
       ['CR-1006','Imran Hossain','Gulshan, Dhaka','Driver C','Pending','']
     ];
-    for (const p of samples) await pool.query('INSERT INTO parcels(tracking_id,customer_name,address,driver_name,status,proof_note) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', p);
+    for (const p of initialParcels) await pool.query('INSERT INTO parcels(tracking_id,customer_name,address,driver_name,status,proof_note) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', p);
+  }
+  const scenarioParcels = [
+    ['CR-1002','Rafi Ahmed','Uttara, Dhaka','Driver B','In Transit',''],
+    ['CR-1004','Tanvir Hasan','Banani, Dhaka','Driver C','Failed','Customer unavailable']
+  ];
+  for (const parcel of scenarioParcels) {
+    await pool.query('INSERT INTO parcels(tracking_id,customer_name,address,driver_name,status,proof_note) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', parcel);
   }
 }
 
@@ -111,7 +118,8 @@ app.get('/api/track/:trackingId', async (req,res) => {
     const q=await pool.query('SELECT tracking_id AS "trackingId", status, address, proof_note AS proof, updated_at AS updated FROM parcels WHERE UPPER(tracking_id)=UPPER($1)',[req.params.trackingId]);
     if(!q.rowCount) return res.status(404).json({error:'Parcel not found'});
     const events=await pool.query('SELECT status,proof_note AS proof,created_at AS at FROM delivery_events WHERE tracking_id=$1 ORDER BY created_at ASC',[q.rows[0].trackingId]);
-    res.json({...q.rows[0],events:events.rows});
+    const updates=await pool.query('SELECT message,created_at AS at FROM notification_log WHERE tracking_id=$1 ORDER BY created_at DESC LIMIT 10',[q.rows[0].trackingId]);
+    res.json({...q.rows[0],events:events.rows,notifications:updates.rows,notificationMode:realNotificationsEnabled?'provider':'simulated'});
   } catch(e){ res.status(500).json({error:'Tracking lookup failed'}); }
 });
 app.post('/api/parcels', async (req,res) => {
@@ -161,7 +169,10 @@ app.post('/api/manifest', async (req,res) => {
   finally { client.release(); }
 });
 app.get('/api/reports/daily', async (_req,res) => {
-  try { const q=await pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER(WHERE status='Delivered')::int AS delivered, COUNT(*) FILTER(WHERE status='Failed')::int AS failed, COUNT(*) FILTER(WHERE status='In Transit')::int AS in_transit, COUNT(*) FILTER(WHERE proof_note<>'')::int AS proof_records FROM parcels WHERE created_at::date=CURRENT_DATE"); res.json(q.rows[0]); }
+  try {
+    const q=await pool.query("SELECT COUNT(DISTINCT tracking_id)::int AS total, COUNT(*) FILTER(WHERE status='Delivered')::int AS delivered, COUNT(*) FILTER(WHERE status='Failed')::int AS failed, COUNT(*) FILTER(WHERE status='In Transit')::int AS in_transit, COUNT(*) FILTER(WHERE proof_note<>'')::int AS proof_records FROM delivery_events WHERE created_at::date=CURRENT_DATE");
+    res.json(q.rows[0]);
+  }
   catch(e){ res.status(500).json({error:'Could not generate report'}); }
 });
 app.get('/api/notifications', async (_req,res) => {
