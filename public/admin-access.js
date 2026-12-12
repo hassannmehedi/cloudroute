@@ -38,8 +38,8 @@
     <div class="cardhint">Admin-only map · location fixes expire from this view after two minutes without an update.</div>
     <div class="mapbox"><div class="location-empty" id="sharedLocationEmpty"><strong>Admin sign-in required</strong><span>Sign in above to view active, consented driver locations.</span></div><iframe class="location-map" id="sharedLocationMap" title="Shared driver locations map" hidden loading="lazy"></iframe></div>
     <div id="sharedLocationRows" style="margin-top:12px"></div>`;
-  const overviewFootnote = overview?.querySelector('.footnote');
-  if (overview && overviewFootnote) overview.insertBefore(sharedCard, overviewFootnote);
+  const dispatch = $('dispatch');
+  if (dispatch) dispatch.append(sharedCard);
 
   const dailyCard = $('dailyProof')?.closest('.card');
   const failuresCard = document.createElement('div');
@@ -67,7 +67,7 @@
   }
 
   const overviewHint = $('overviewLocationMap')?.closest('.card')?.querySelector('.cardhint');
-  if (overviewHint) overviewHint.textContent = 'Local GPS preview for this browser. The dispatcher map below shows shared driver locations.';
+  if (overviewHint) overviewHint.textContent = 'Local GPS preview for this browser. Signed-in admins can view shared locations on the Dispatcher Board.';
   const overviewFootnoteText = overview?.querySelector('.footnote');
   if (overviewFootnoteText) overviewFootnoteText.textContent = 'Location sharing is opt-in. Driver coordinates are visible only to signed-in admins; inactive fixes are removed after 15 minutes. OpenStreetMap receives map-area coordinates to load map tiles.';
   const driverPrivacy = document.querySelector('#driver .geo-privacy');
@@ -80,6 +80,11 @@
   let lastSentAt = 0;
   let lastAttemptAt = 0;
   let sendingLocation = false;
+  let sendingLocationPromise = null;
+  let activeShareToken = '';
+  let locationCleanupPending = false;
+  let deletingLocation = false;
+  let startingLocation = false;
   let locationPollTimer = null;
   let pollingLocation = false;
   let locationErrorShown = false;
@@ -104,6 +109,7 @@
     if (!locations.length) {
       map.hidden = true;
       map.removeAttribute('src');
+      sharedMapUrl = '';
       empty.hidden = false;
       empty.innerHTML = '<strong>No active driver locations</strong><span>Drivers must opt in and share an in-transit stop to appear here.</span>';
       rows.innerHTML = '';
@@ -128,7 +134,7 @@
       const longitude = Number(location.longitude);
       const mapLink = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(latitude)}&mlon=${encodeURIComponent(longitude)}#map=16/${encodeURIComponent(latitude)}/${encodeURIComponent(longitude)}`;
       const updated = location.updatedAt ? new Date(location.updatedAt).toLocaleTimeString() : 'Unknown';
-      return `<div class="activity"><span class="activitydot"></span><div><b>${escapeHtml(location.driver)} · ${escapeHtml(location.trackingId)}</b><p>Updated ${escapeHtml(updated)} · ±${Math.round(Number(location.accuracy) || 0)} m · <a href="${mapLink}" target="_blank" rel="noopener noreferrer">Open map ↗</a></p></div></div>`;
+      return `<div class="activity"><span class="activitydot"></span><div><b>${escapeHtml(location.driver)} · ${escapeHtml(location.trackingId)}</b><p>${latitude.toFixed(6)}, ${longitude.toFixed(6)} · Updated ${escapeHtml(updated)} · ±${Math.round(Number(location.accuracy) || 0)} m · <a href="${mapLink}" target="_blank" rel="noopener noreferrer">Open map ↗</a></p></div></div>`;
     }).join('');
   }
 
@@ -184,9 +190,8 @@
     } catch (error) {
       setAdminStatus(`Admin data unavailable: ${error.message}`, true);
       $('adminFailuresMessage').textContent = `Failed to load report details: ${error.message}`;
+      renderSharedLocations([]);
       $('sharedLocationEmpty').innerHTML = `<strong>Live locations unavailable</strong><span>${escapeHtml(error.message)}</span>`;
-      $('sharedLocationEmpty').hidden = false;
-      $('sharedLocationMap').hidden = true;
     }
   }
 
@@ -314,46 +319,57 @@
     const stop = selectedStop();
     if (!stop) return;
     if (!stop.trackingId) return window.toast?.('Enter the active tracking ID before sharing.');
-    if (!stop.status && activeTrackingId()) {
-      const stops = await loadDriverStops();
-      const match = stops.find(parcel => parcel.trackingId.toUpperCase() === stop.trackingId.toUpperCase());
-      if (!match || match.status !== 'In Transit') {
-        window.stopLiveLocation();
-        window.toast?.('The active tracking ID must belong to this driver and be In Transit.');
-        return;
-      }
-    }
-    if (stop.status && stop.status !== 'In Transit') {
-      window.stopLiveLocation();
-      window.toast?.('Select an in-transit parcel before sharing location.');
-      return;
-    }
     lastAttemptAt = now;
     sendingLocation = true;
+    sendingLocationPromise = (async () => {
+      try {
+        if (!shareEnabled) return;
+        if (!stop.status) {
+          const stops = await loadDriverStops();
+          if (!shareEnabled) return;
+          const match = stops.find(parcel => parcel.trackingId.toUpperCase() === stop.trackingId.toUpperCase());
+          if (!match || match.status !== 'In Transit') {
+            window.stopLiveLocation();
+            window.toast?.('The active tracking ID must belong to this driver and be In Transit.');
+            return;
+          }
+        } else if (stop.status !== 'In Transit') {
+          window.stopLiveLocation();
+          window.toast?.('Select an in-transit parcel before sharing location.');
+          return;
+        }
+        if (!shareEnabled) return;
+        await request('/api/driver/location', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${activeShareToken}` },
+          body: JSON.stringify({ trackingId: stop.trackingId, latitude, longitude, accuracy })
+        });
+        if (!shareEnabled) return;
+        lastSentPosition = { latitude, longitude };
+        lastSentAt = Date.now();
+        $('geoStatus').textContent = 'Live GPS · shared securely';
+        $('geoStatus').className = 'status transit';
+        locationErrorShown = false;
+      } catch (error) {
+        if (error.message === 'Select an in-transit parcel assigned to this driver') {
+          window.stopLiveLocation();
+          return;
+        }
+        if (shareEnabled) {
+          $('geoStatus').textContent = 'Location sharing unavailable';
+          $('geoStatus').className = 'status failed';
+          if (!locationErrorShown) {
+            window.toast?.(`GPS sharing failed: ${error.message}`);
+            locationErrorShown = true;
+          }
+        }
+      }
+    })();
     try {
-      await request('/api/driver/location', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${driverToken()}` },
-        body: JSON.stringify({ trackingId: stop.trackingId, latitude, longitude, accuracy })
-      });
-      lastSentPosition = { latitude, longitude };
-      lastSentAt = Date.now();
-      $('geoStatus').textContent = 'Live GPS · shared securely';
-      $('geoStatus').className = 'status transit';
-      locationErrorShown = false;
-    } catch (error) {
-      if (error.message === 'Select an in-transit parcel assigned to this driver') {
-        window.stopLiveLocation();
-        return;
-      }
-      $('geoStatus').textContent = 'Local GPS active · sharing failed';
-      $('geoStatus').className = 'status failed';
-      if (!locationErrorShown) {
-        window.toast?.(`GPS sharing failed: ${error.message}`);
-        locationErrorShown = true;
-      }
+      await sendingLocationPromise;
     } finally {
       sendingLocation = false;
+      sendingLocationPromise = null;
     }
   }
 
@@ -390,31 +406,39 @@
 
   if (originalStartLiveLocation) {
     window.startLiveLocation = async () => {
-      if (!navigator.geolocation) return window.toast?.('Live location requires a supported browser and HTTPS.');
-      const token = driverToken();
-      if (!token) return window.toast?.('Enter the private driver GPS token before sharing.');
+      if (startingLocation || shareEnabled) return;
+      startingLocation = true;
       try {
-        const config = await request('/api/driver/location/config');
-        if (!config.configured) return window.toast?.('Driver GPS sharing is not configured on this service.');
-        await loadDriverStops();
-      } catch (error) {
-        return window.toast?.(`Could not check GPS sharing setup: ${error.message}`);
+        if (locationCleanupPending) return window.toast?.('Finish removing the previous shared location before starting again.');
+        if (!navigator.geolocation) return window.toast?.('Live location requires a supported browser and HTTPS.');
+        const token = driverToken();
+        if (!token) return window.toast?.('Enter the private driver GPS token before sharing.');
+        let stops;
+        try {
+          const config = await request('/api/driver/location/config');
+          if (!config.configured) return window.toast?.('Driver GPS sharing is not configured on this service.');
+          stops = await loadDriverStops();
+        } catch (error) {
+          return window.toast?.(`Could not check GPS sharing setup: ${error.message}`);
+        }
+        if (!activeTrackingId()) return window.toast?.('Enter the active tracking ID for the parcel you are delivering.');
+        const matchedStop = stops.find(parcel =>
+          parcel.trackingId.toUpperCase() === activeTrackingId().toUpperCase()
+        );
+        if (!matchedStop || matchedStop.status !== 'In Transit') {
+          return window.toast?.('The active tracking ID must belong to this driver and be In Transit.');
+        }
+        activeShareToken = token;
+        shareEnabled = true;
+        lastSentPosition = null;
+        lastSentAt = 0;
+        lastAttemptAt = 0;
+        locationErrorShown = false;
+        originalStartLiveLocation();
+        locationPollTimer = setInterval(refreshDriverLocation, 15000);
+      } finally {
+        startingLocation = false;
       }
-      const stop = selectedStop();
-      if (!activeTrackingId()) return window.toast?.('Enter the active tracking ID for the parcel you are delivering.');
-      const matchedStop = (await loadDriverStops()).find(parcel =>
-        parcel.trackingId.toUpperCase() === activeTrackingId().toUpperCase()
-      );
-      if (!matchedStop || matchedStop.status !== 'In Transit') {
-        return window.toast?.('The active tracking ID must belong to this driver and be In Transit.');
-      }
-      shareEnabled = true;
-      lastSentPosition = null;
-      lastSentAt = 0;
-      lastAttemptAt = 0;
-      locationErrorShown = false;
-      originalStartLiveLocation();
-      locationPollTimer = setInterval(refreshDriverLocation, 15000);
     };
   }
 
@@ -425,12 +449,28 @@
       if (locationPollTimer !== null) clearInterval(locationPollTimer);
       locationPollTimer = null;
       originalStopLiveLocation();
-      if (!wasSharing) return;
-      request('/api/driver/location', {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${driverToken()}` }
-      }).then(() => window.toast?.('Live location sharing stopped and removed.'))
-        .catch(error => window.toast?.(`Could not remove shared location: ${error.message}`));
+      if (!wasSharing && !locationCleanupPending) return;
+      if (deletingLocation) return;
+      locationCleanupPending = true;
+      deletingLocation = true;
+      void (async () => {
+        if (sendingLocationPromise) await sendingLocationPromise;
+        await request('/api/driver/location', {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${activeShareToken || driverToken()}` }
+        });
+        locationCleanupPending = false;
+        activeShareToken = '';
+        window.toast?.('Live location sharing stopped and removed.');
+      })().catch(error => {
+        $('startGeoButton').disabled = true;
+        $('stopGeoButton').disabled = false;
+        $('geoStatus').textContent = 'Could not remove shared location';
+        $('geoStatus').className = 'status failed';
+        window.toast?.(`Could not remove shared location: ${error.message}. Try Stop sharing again.`);
+      }).finally(() => {
+        deletingLocation = false;
+      });
     };
   }
 
