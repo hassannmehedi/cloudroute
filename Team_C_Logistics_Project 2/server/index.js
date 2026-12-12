@@ -6,6 +6,7 @@ const nodemailer = require('nodemailer');
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+app.use('/media', express.static(path.join(__dirname, '..', 'public', 'media'), { etag: true, maxAge: '1h' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false });
 const PORT = process.env.PORT || 3000;
