@@ -14,7 +14,7 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
 - Shipment creation, status history, event-level idempotency, customer notification log, and duplicate event protection.
 - Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, and existing parcel status preservation.
 - Daily performance report, CSV export, and failed attempt evidence.
-- Tutorial and advertisement video academy using the included project videos.
+- Video academy with the full four-minute website demonstration and narrated story advertisement. The voice is AI-generated US English; demonstration footage uses sample records, with recipient fields blurred in the walkthrough.
 
 ## Technology and project layout
 
@@ -23,7 +23,7 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
 - `src/lib`: Prisma singleton, authentication, validation, status rules, CSV parser, and notification mode.
 - `prisma/schema.prisma`: relational data model.
 - `prisma/migrations`: additive migration that retains the existing PostgreSQL parcel/event tables.
-- `videos`: existing tutorial and advertisement media served through the range-capable `/media/*` route.
+- `videos`: tutorial and advertisement media served through the range-capable `/media/*` route. `scripts/render-cloudroute-videos.py` regenerates the two US English AI voice-over assets on macOS.
 - `render.yaml`: Render web service and PostgreSQL Blueprint.
 
 ## Requirements
@@ -127,4 +127,4 @@ The migration is additive and keeps the existing parcel, event, notification, an
 
 ## Existing media and artifacts
 
-Project tutorials, advertisement video files, presentation files, and reports are retained in the repository. The app streams only allowlisted MP4 filenames from `/media/tutorial.mp4` and `/media/advertisement.mp4` (HTTP range requests are supported for playback).
+Project tutorials, advertisement video files, presentation files, and reports are retained in the repository. The Video Academy streams the full narrated MP4s from `/media/tutorial-voiceover.mp4` and `/media/advertisement-voiceover.mp4` (HTTP range requests are supported for playback). Voice-over scripts are in `docs/CloudRoute_Video_Voiceover_Scripts.md`.
