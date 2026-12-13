@@ -1,14 +1,130 @@
-# cloudroute-local
+# CloudRoute — Smart Logistics & Parcel Delivery
 
-## Secure dispatcher reports and shared driver GPS
+**Team C – Mehedi & Friends**
 
-Configure these secrets in the Render service environment before using the admin report or shared GPS features:
+CloudRoute is a responsive logistics operations workspace for courier admins, dispatchers, drivers, and parcel recipients. The application uses Next.js App Router, React, TypeScript, Tailwind CSS, PostgreSQL, Prisma, Recharts, and OpenStreetMap.
 
-- `ADMIN_PASSWORD`: admin sign-in password, at least 16 characters.
-- `ADMIN_SESSION_SECRET`: random session-signing secret, at least 32 characters.
-- `DRIVER_LOCATION_TOKENS`: JSON object mapping each exact driver name to a unique token of at least 32 characters, for example `{"Driver A":"replace-with-a-private-token-1234567890"}`.
-- `DATABASE_URL`: PostgreSQL connection string. Render supplies this when the Postgres database is linked.
+## Features
 
-Generate private values with a password manager or `openssl rand -hex 32`. Do not put real secrets in source control. The Render Blueprint declares these values as `sync: false`, so they must be supplied in the service dashboard.
+- Role based accounts: Admin, Dispatcher, and Driver. Passwords use bcrypt; sessions use random high entropy tokens stored as hashes in PostgreSQL and secure HTTP only cookies.
+- Operations dashboard with current shipment totals, activity, and status charts.
+- Dispatcher board with stop assignments, failed delivery proof notes, and fresh driver GPS locations on an OpenStreetMap view.
+- Driver portal to progress assigned parcels, record failed attempt notes, retry a failed parcel, and opt in or out of location sharing.
+- No-login recipient tracking by shareable link or tracking ID. Public responses omit customer name, exact street address, email, and phone.
+- Shipment creation, status history, event-level idempotency, customer notification log, and duplicate event protection.
+- Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, and existing parcel status preservation.
+- Daily performance report, CSV export, and failed attempt evidence.
+- Tutorial and advertisement video academy using the included project videos.
 
-After redeploying, an admin signs in from Overview to view today's failed-attempt proof and the dispatcher GPS map. Each driver enters their assigned token in Driver Portal, selects one of their in-transit parcels, and explicitly starts location sharing. The server verifies that the token's driver owns the selected parcel. GPS is removed immediately when sharing is stopped; unattended fixes are hidden after two minutes and purged after 15 minutes (within one cleanup interval). Customer tracking links remain no-login.
+## Technology and project layout
+
+- `src/app`: App Router pages, route handlers, page metadata, and global styling.
+- `src/components`: responsive operations dashboard and public tracking UI.
+- `src/lib`: Prisma singleton, authentication, validation, status rules, CSV parser, and notification mode.
+- `prisma/schema.prisma`: relational data model.
+- `prisma/migrations`: additive migration that retains the existing PostgreSQL parcel/event tables.
+- `videos`: existing tutorial and advertisement media served through the range-capable `/media/*` route.
+- `render.yaml`: Render web service and PostgreSQL Blueprint.
+
+## Requirements
+
+- Node.js 22.12 or later.
+- npm 10 or later.
+- PostgreSQL 14 or later.
+
+## Local setup
+
+1. Install dependencies:
+
+   ```bash
+   npm ci
+   ```
+
+2. Create `.env` from `.env.example` and set `DATABASE_URL`, `ADMIN_PASSWORD`, and optionally `ADMIN_EMAIL` / `ADMIN_NAME`. Use a private PostgreSQL database. Do not commit `.env` or credentials.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Generate Prisma Client, apply database migrations, and optionally seed demo parcels:
+
+   ```bash
+   npm run db:generate
+   npm run db:migrate
+   npm run db:seed
+   ```
+
+   `db:seed` creates sample parcels only when the parcel table is empty. It creates the initial admin account using the private bootstrap credentials if no account exists for `ADMIN_EMAIL`.
+
+4. Run the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000). Health is available at `/api/health`; customer tracking is at `/track`.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL URL. Use Render's internal connection URL for Render hosted services. |
+| `ADMIN_PASSWORD` | Yes for first admin bootstrap | Initial admin password; use at least 16 characters. Never put it in source control. |
+| `ADMIN_EMAIL` | No | Bootstrap admin email; defaults to `admin@cloudroute.local`. |
+| `ADMIN_NAME` | No | Bootstrap administrator display name. |
+| `PUBLIC_BASE_URL` | No | Public app URL for notification links. |
+
+`DATABASE_URL` is the only runtime database setting. Prisma uses the connection parameters in the URL; production database TLS configuration should be supplied by Render's PostgreSQL URL.
+
+## Role access
+
+The first admin account is bootstrapped on a successful login request using `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Additional Admin, Dispatcher, and Driver accounts are created from **Team access** by an Admin. A Driver account must include a driver display name matching the parcel assignment.
+
+## Manifest format
+
+CSV headers are case insensitive. Required fields: `trackingId`, `customer` (or `recipient`), and `address` (or `destination`). Optional fields: `driver`, `status`, `email`, `phone`.
+
+```csv
+trackingId,customer,address,driver,status,email,phone
+CR-3001,Ayesha Karim,"Bashundhara R/A, Dhaka",Driver A,Pending,ayesha@example.com,+8801712345678
+```
+
+A manifest can contain up to 500 parcels. Duplicate IDs in a file and IDs already in the database are reported as skipped. Existing parcel state and details are never overwritten by a duplicate import.
+
+## Scenario walkthroughs
+
+1. **Parcel delivery & live tracking:** Create a parcel, open its `/track/<token>` link, move it to In Transit, then Delivered. The recipient sees the status timeline and one simulated notification entry. Replaying a delivery event key does not create a second event.
+2. **Failed delivery & proof:** Mark an in-transit parcel Failed with a delay note. The no-login tracking page shows the note, and the dispatcher board and daily report include its failed attempt.
+3. **Daily manifest & status progression:** Import a partner CSV. Review imported/skipped/error counts, verify new stops on the dispatcher board, and track a parcel through status progression. Re-importing an existing ID preserves its status.
+
+## Security notes
+
+- All administrative and operational APIs enforce authenticated role checks on the server.
+- Public tracking returns only the tracking ID, status timeline, a coarse destination area, delivery note, and notification state. Do not put sensitive details in proof notes.
+- Driver coordinates require an authenticated assigned driver account (or Admin) and are hidden from public tracking. Locations older than two minutes are omitted from the dispatcher map. Stop sharing to delete the active fix.
+- Status updates and notification records share a unique event key. Database constraints prevent retries from duplicating the same event.
+- User input is validated server side with Zod; database queries use Prisma parameterization.
+- Use HTTPS in production, strong bootstrap passwords, least privilege, and private provider credentials.
+
+## Tests and build
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+Unit tests cover manifest CSV parsing and permitted status transitions. Database integration walkthroughs need a reachable PostgreSQL instance with migrations applied.
+
+## Render deployment
+
+1. Connect the repository to Render and use `render.yaml` as the Blueprint. Link the service to the existing `cloudroute-db` PostgreSQL instance when prompted; avoid creating a second database for a deployment of an existing workspace.
+2. Set a private `ADMIN_PASSWORD` in the Render service environment. `ADMIN_EMAIL` defaults to `admin@cloudroute.local`; set it to an address controlled by your team before the first login.
+3. Render uses Node 22, runs `npm ci && npm run build`, applies migrations in the service `prestart` step, and checks `/api/health` before routing traffic.
+4. Verify `/api/health`, then sign in and complete the three scenario walkthroughs.
+
+The migration is additive and keeps the existing parcel, event, notification, and GPS tables. Before applying it to a production database, take a Render backup/snapshot. Render's current database has an empty external IP allowlist, so database reads should be performed through its private service connection; do not widen the allowlist just for external inspection.
+
+## Existing media and artifacts
+
+Project tutorials, advertisement video files, presentation files, and reports are retained in the repository. The app streams only allowlisted MP4 filenames from `/media/tutorial.mp4` and `/media/advertisement.mp4` (HTTP range requests are supported for playback).

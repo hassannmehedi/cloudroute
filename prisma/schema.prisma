@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  DISPATCHER
+  DRIVER
+
+  @@map("user_role")
+}
+
+model Parcel {
+  trackingId    String        @id @map("tracking_id")
+  customerName  String        @map("customer_name")
+  address       String
+  driverName    String        @default("Unassigned") @map("driver_name")
+  status        String        @default("Pending")
+  proofNote     String        @default("") @map("proof_note")
+  customerEmail String        @default("") @map("customer_email")
+  customerPhone String        @default("") @map("customer_phone")
+  trackingToken String        @default("") @map("tracking_token")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  events        DeliveryEvent[]
+  notifications NotificationLog[]
+  deliveries    NotificationDelivery[]
+  locations     DriverLocation[]
+
+  @@index([status, updatedAt], map: "parcels_status_updated_idx")
+  @@index([driverName, status], map: "parcels_driver_status_idx")
+  @@map("parcels")
+}
+
+model DeliveryEvent {
+  id         BigInt       @id @default(autoincrement())
+  eventKey   String       @unique @map("event_key")
+  trackingId String       @map("tracking_id")
+  status     String
+  proofNote  String       @default("") @map("proof_note")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  parcel     Parcel       @relation(fields: [trackingId], references: [trackingId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([trackingId, createdAt(sort: Desc)], map: "delivery_events_tracking_created_idx")
+  @@map("delivery_events")
+}
+
+model NotificationLog {
+  id         BigInt   @id @default(autoincrement())
+  eventKey   String   @unique @map("event_key")
+  trackingId String   @map("tracking_id")
+  message    String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  parcel     Parcel   @relation(fields: [trackingId], references: [trackingId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "notification_log_created_idx")
+  @@map("notification_log")
+}
+
+model NotificationDelivery {
+  id             BigInt   @id @default(autoincrement())
+  eventKey       String   @map("event_key")
+  trackingId     String   @map("tracking_id")
+  channel        String
+  recipient      String
+  providerId     String   @default("") @map("provider_id")
+  deliveryStatus String   @default("pending") @map("delivery_status")
+  errorMessage   String   @default("") @map("error_message")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  parcel         Parcel   @relation(fields: [trackingId], references: [trackingId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([eventKey, channel])
+  @@index([createdAt(sort: Desc)], map: "notification_deliveries_created_idx")
+  @@map("notification_deliveries")
+}
+
+model DriverLocation {
+  driverName String   @id @map("driver_name")
+  trackingId String   @map("tracking_id")
+  latitude   Float
+  longitude  Float
+  accuracy   Float    @default(0)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  parcel     Parcel   @relation(fields: [trackingId], references: [trackingId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([updatedAt(sort: Desc)], map: "driver_locations_updated_idx")
+  @@map("driver_locations")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role
+  driverName   String?  @unique @map("driver_name")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Manifest {
+  id          String   @id @default(cuid())
+  partnerName String   @map("partner_name")
+  reference   String
+  rowCount    Int      @map("row_count")
+  imported    Int
+  skipped     Int
+  errors      Json     @default("[]")
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)])
+  @@map("manifests")
+}
