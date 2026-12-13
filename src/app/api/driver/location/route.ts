@@ -31,10 +31,17 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const auth = await requireRoles(["ADMIN", "DRIVER"]);
   if (auth.response) return auth.response;
-  if (auth.user?.role === "DRIVER") await prisma.driverLocation.deleteMany({ where: { driverName: auth.user.driverName || "" } });
-  else await prisma.driverLocation.deleteMany();
+  const trackingId = request.nextUrl.searchParams.get("trackingId")?.trim().toUpperCase();
+  if (auth.user?.role === "DRIVER") {
+    await prisma.driverLocation.deleteMany({ where: { driverName: auth.user.driverName || "", ...(trackingId ? { trackingId } : {}) } });
+  } else {
+    if (!trackingId) return NextResponse.json({ error: "Choose a parcel before stopping location sharing." }, { status: 400 });
+    const parcel = await prisma.parcel.findUnique({ where: { trackingId } });
+    if (!parcel) return NextResponse.json({ error: "Parcel not found." }, { status: 404 });
+    await prisma.driverLocation.deleteMany({ where: { driverName: parcel.driverName, trackingId } });
+  }
   return NextResponse.json({ ok: true });
 }
