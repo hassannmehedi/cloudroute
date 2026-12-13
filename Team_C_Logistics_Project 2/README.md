@@ -120,10 +120,10 @@ Unit tests cover manifest CSV parsing and permitted status transitions. Database
 
 1. Connect the repository to Render and use `render.yaml` as the Blueprint. Link the service to the existing `cloudroute-db` PostgreSQL instance when prompted; avoid creating a second database for a deployment of an existing workspace.
 2. Set a private `ADMIN_PASSWORD` in the Render service environment. `ADMIN_EMAIL` defaults to `admin@cloudroute.local`; set it to an address controlled by your team before the first login.
-3. Render uses Node 22, runs `npm ci && npm run build`, applies migrations in the service `prestart` step, and checks `/api/health` before routing traffic.
+3. Render uses Node 22, runs `npm ci && npm run build`, prepares migrations in the service `prestart` step, and checks `/api/health` before routing traffic. On the existing CloudRoute database, the prestart step applies the additive schema and baselines that migration in Prisma; on a new empty database, it uses `prisma migrate deploy`.
 4. Verify `/api/health`, then sign in and complete the three scenario walkthroughs.
 
-The migration is additive and keeps the existing parcel, event, notification, and GPS tables. Before applying it to a production database, take a Render backup/snapshot. Render's current database has an empty external IP allowlist, so database reads should be performed through its private service connection; do not widen the allowlist just for external inspection.
+The migration is additive and keeps the existing parcel, event, notification, and GPS tables. On the existing database, prestart applies the SQL inside a transaction before recording the Prisma baseline, so existing parcels remain available. Render's current database has an empty external IP allowlist, so database reads should be performed through its private service connection; do not widen the allowlist just for external inspection.
 
 ## Existing media and artifacts
 
