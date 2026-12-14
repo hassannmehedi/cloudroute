@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertTriangle, Bell, CheckCircle2, Clock3, Search, Truck } from "lucide-react";
 
@@ -13,8 +14,13 @@ type Tracking = {
   events: { status: string; proof: string; at: string }[];
   notifications: { message: string; at: string }[];
   notificationMode: string;
+  location: { latitude: number; longitude: number; updated: string } | null;
 };
 const progressSteps = ["Pending", "In Transit", "Delivered"];
+const CustomerLocationMap = dynamic(() => import("@/components/customer-location-map"), {
+  ssr: false,
+  loading: () => <div className="customer-location-map-loading">Loading map…</div>
+});
 
 export default function TrackingPage({ trackingId: initial = "" }: { trackingId?: string }) {
   const [trackingId, setTrackingId] = useState(initial);
@@ -22,8 +28,10 @@ export default function TrackingPage({ trackingId: initial = "" }: { trackingId?
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [busy, setBusy] = useState(false);
+  const lookupKey = useRef(initial);
 
   const lookup = useCallback(async (id: string, keepCurrent = false) => {
+    if (!keepCurrent) lookupKey.current = id.trim();
     setBusy(!keepCurrent);
     if (!keepCurrent) setError("");
     try {
@@ -51,7 +59,7 @@ export default function TrackingPage({ trackingId: initial = "" }: { trackingId?
   useEffect(() => {
     if (!result) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void lookup(result.trackingId, true);
+      if (document.visibilityState === "visible") void lookup(lookupKey.current, true);
     }, 20000);
     return () => window.clearInterval(timer);
   }, [result, lookup]);
@@ -94,6 +102,11 @@ export default function TrackingPage({ trackingId: initial = "" }: { trackingId?
 
           {failed && <div className="notice tracking-failed" role="status" style={{ marginTop: 14 }}><AlertTriangle size={15} /><div><b>Delivery attempt missed</b><br />The courier recorded a failed attempt. See the delivery note and latest event below.</div></div>}
           {result.proof && <div className="notice" style={{ marginTop: 14 }}><b>Latest delivery note</b><br />{result.proof}</div>}
+
+          {result.status === "In Transit" && <section className="customer-location-panel" aria-label="Live parcel location">
+            <div className="tracking-section-heading"><Truck size={14} /><div><b>Live parcel location</b><div className="activity-meta">Approximate courier position · secure tracking link required</div></div></div>
+            {result.location ? <><div className="activity-meta" style={{ marginBottom: 9 }}>Last location update · {new Date(result.location.updated).toLocaleString()}</div><CustomerLocationMap location={result.location} /></> : <div className="notice">Live location is temporarily unavailable. It appears only while the parcel is In Transit and the driver has location sharing active. Open the sender&apos;s secure tracking link; tracking-ID lookup shows status without a map.</div>}
+          </section>}
 
           <section className="tracking-notifications" aria-label="Delivery notifications">
             <div className="tracking-section-heading"><Bell size={14} /><div><b>Delivery notifications</b><div className="activity-meta">{result.notificationMode === "simulated" ? "Simulated in CloudRoute only; no SMS or email is sent." : "Notification activity for this parcel."}</div></div></div>
