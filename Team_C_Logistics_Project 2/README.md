@@ -10,7 +10,7 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
 - Operations dashboard with current shipment totals, activity, and status charts.
 - Dispatcher board with stop assignments, failed delivery proof notes, and fresh driver GPS locations on an OpenStreetMap view.
 - Driver portal to progress assigned parcels, record failed attempt notes, retry a failed parcel, and opt in or out of location sharing.
-- Customer tracking section at `/track`, opened directly from a shipment's secure copy-link action. No login required; secure links show a rounded, approximate courier location only while the parcel is In Transit and a fresh driver fix (under two minutes old) is available. Tracking-ID lookup shows status only. The page refreshes every 20 seconds and omits recipient name, exact address, email, and phone.
+- Customer tracking section at `/track`, available through a shipment's secure copy-link or by entering its tracking ID. No login required; while the parcel is In Transit, both methods show a rounded, approximate courier location when a fresh driver fix (under two minutes old) is available. The page refreshes every 20 seconds and omits recipient name, exact address, email, and phone.
 - Shipment creation, status history, event-level idempotency, customer notification log, and duplicate event protection.
 - Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, persisted import history, and existing parcel status preservation.
 - Daily performance report, CSV export, and failed attempt evidence.
@@ -95,7 +95,7 @@ A manifest can contain up to 500 parcels. Duplicate IDs in a file and IDs alread
 
 Follow [docs/Scenario_Workflows.md](docs/Scenario_Workflows.md) for detailed customer, driver, dispatcher, and admin steps.
 
-1. **Parcel delivery & live tracking:** Share the token link from a parcel row, open it signed out, then progress Pending → In Transit → Delivered from Driver portal. When the assigned driver shares location, the customer sees an approximate map position on the secure token link. The customer page refreshes and shows event history plus one simulated notification. Replaying the same event key creates no duplicate event or notification.
+1. **Parcel delivery & live tracking:** Open a shipment's secure link or enter its tracking ID signed out, then progress Pending → In Transit → Delivered from Driver portal. When the assigned driver shares location, the customer sees an approximate map position from either entry point. The customer page refreshes and shows event history plus one simulated notification. Replaying the same event key creates no duplicate event or notification.
 2. **Failed delivery & proof:** Record Failed with a required note. The customer page highlights the failed attempt and note; dispatcher board and daily report include the timestamp, note, failed count, and proof count. A retry preserves the earlier failed event.
 3. **Daily manifest & status progression:** Import a partner CSV and review the persisted import history, row issues, and imported/skipped totals. New rows appear in the shipment table and dispatcher board with shareable customer links. Re-imported IDs are skipped while existing status and parcel details remain unchanged.
 
@@ -103,7 +103,7 @@ Follow [docs/Scenario_Workflows.md](docs/Scenario_Workflows.md) for detailed cus
 
 - All administrative and operational APIs enforce authenticated role checks on the server.
 - Public tracking returns only the tracking ID, status timeline, a coarse destination area, delivery note, and notification state. Do not put sensitive details in proof notes.
-- Driver coordinates require an authenticated assigned driver account (or Admin). Public customers see only coordinates rounded to three decimal places through the parcel's unguessable secure token link; plain tracking IDs never return GPS. Customer and dispatcher maps omit locations older than two minutes. Stop sharing to delete the active fix.
+- Driver coordinates require an authenticated assigned driver account (or Admin). Public customers can view coordinates rounded to three decimal places by tracking ID or secure link, only while In Transit and only when the latest fix is under two minutes old. Customer and dispatcher maps omit stale locations. Stop sharing to delete the active fix.
 - Status updates and notification records share a unique event key. Database constraints prevent retries from duplicating the same event.
 - User input is validated server side with Zod; database queries use Prisma parameterization.
 - Use HTTPS in production, strong bootstrap passwords, least privilege, and private provider credentials.

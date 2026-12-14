@@ -104,8 +104,8 @@ export default function TrackingPage({ trackingId: initial = "" }: { trackingId?
           {result.proof && <div className="notice" style={{ marginTop: 14 }}><b>Latest delivery note</b><br />{result.proof}</div>}
 
           {result.status === "In Transit" && <section className="customer-location-panel" aria-label="Live parcel location">
-            <div className="tracking-section-heading"><Truck size={14} /><div><b>Live parcel location</b><div className="activity-meta">Approximate courier position · secure tracking link required</div></div></div>
-            {result.location ? <><div className="activity-meta" style={{ marginBottom: 9 }}>Last location update · {new Date(result.location.updated).toLocaleString()}</div><CustomerLocationMap location={result.location} /></> : <div className="notice">Live location is temporarily unavailable. It appears only while the parcel is In Transit and the driver has location sharing active. Open the sender&apos;s secure tracking link; tracking-ID lookup shows status without a map.</div>}
+            <div className="tracking-section-heading"><Truck size={14} /><div><b>Live parcel location</b><div className="activity-meta">Approximate courier position · tracking ID lookup</div></div></div>
+            {result.location ? <><div className="activity-meta" style={{ marginBottom: 9 }}>Last location update · {new Date(result.location.updated).toLocaleString()}</div><CustomerLocationMap location={result.location} /></> : <div className="notice">Live location is temporarily unavailable. It appears only while the parcel is In Transit and the driver has location sharing active. Try again when the driver&apos;s latest location is available.</div>}
           </section>}
 
           <section className="tracking-notifications" aria-label="Delivery notifications">

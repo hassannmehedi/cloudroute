@@ -6,7 +6,7 @@ These walkthroughs cover the Customer, Driver, Dispatcher, and Admin views. Cust
 
 1. As an Admin or Dispatcher, create a shipment or select an existing parcel. Assign a driver and copy its **Customer tracking link** from the shipment or dispatcher board.
 2. Open that link in a signed-out or private browser window. The customer sees the parcel status, coarse destination area, delivery history, and notification history without seeing the recipient's name, exact address, email, or phone.
-3. As the assigned Driver, open **Driver portal**, select the parcel, opt into location sharing, and start delivery. The customer tracking page updates automatically while open, or when refreshed. The secure tracking link shows an approximate map pin while the parcel is In Transit and the driver's latest location is no more than two minutes old. The plain tracking ID shows status only.
+3. As the assigned Driver, open **Driver portal**, select the parcel, opt into location sharing, and start delivery. The customer tracking page updates automatically while open, or when refreshed. Customers can enter the parcel's tracking ID or open its secure link to see an approximate map pin while the parcel is In Transit and the driver's latest location is no more than two minutes old.
 4. Mark the parcel delivered with an optional proof note. The customer sees **Delivered**, the latest note, and one simulated notification record. No external message is sent.
 5. Use **Retry last update** in the Driver portal to replay the same event key. CloudRoute ignores the duplicate event and does not add a second notification. The dispatcher board reflects the delivered status.
 
@@ -29,9 +29,9 @@ These walkthroughs cover the Customer, Driver, Dispatcher, and Admin views. Cust
 ## Customer tracking entry points
 
 - Public tracking lookup: `/track`.
-- Secure customer location: share the token-based tracking link copied from the shipment or dispatcher board. Customers need no account; the link shows only a location rounded to approximately 100 m, only during active transit and fresh driver sharing.
+- Customer location: customers need no account and can enter the tracking ID at `/track` or use the secure link. The map shows only a location rounded to approximately 100 m, only during active transit and fresh driver sharing.
 - Every shipment receives a token-based share link; shipment rows include a copy-link action.
 - Staff navigation also has a **Customer tracking** link that opens the public tracker in a separate tab.
 - The customer page refreshes a visible parcel every 20 seconds and retains its last result if a background refresh temporarily fails.
 - Public tracking shows simulated notification history and delivery-event history. It never sends SMS or email in this build.
-- A tracking ID alone never exposes a driver's GPS location. Expired/stale location fixes are omitted from the customer view.
+- Tracking-ID access exposes only a rounded approximate location during active transit; exact coordinates and stale fixes are never returned to customer tracking.
