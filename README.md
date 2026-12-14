@@ -10,9 +10,9 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
 - Operations dashboard with current shipment totals, activity, and status charts.
 - Dispatcher board with stop assignments, failed delivery proof notes, and fresh driver GPS locations on an OpenStreetMap view.
 - Driver portal to progress assigned parcels, record failed attempt notes, retry a failed parcel, and opt in or out of location sharing.
-- No-login recipient tracking by shareable link or tracking ID. Public responses omit customer name, exact street address, email, and phone.
+- Customer tracking section at `/track`, opened directly from the staff sidebar or a shipment's copy-link action. No login required; the public page refreshes visible parcels every 20 seconds and omits recipient name, exact address, email, and phone.
 - Shipment creation, status history, event-level idempotency, customer notification log, and duplicate event protection.
-- Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, and existing parcel status preservation.
+- Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, persisted import history, and existing parcel status preservation.
 - Daily performance report, CSV export, and failed attempt evidence.
 - Video academy with the full four-minute website demonstration and narrated story advertisement. The voice is AI-generated US English; demonstration footage uses sample records, with recipient fields blurred in the walkthrough.
 
@@ -93,9 +93,11 @@ A manifest can contain up to 500 parcels. Duplicate IDs in a file and IDs alread
 
 ## Scenario walkthroughs
 
-1. **Parcel delivery & live tracking:** Create a parcel, open its `/track/<token>` link, move it to In Transit, then Delivered. The recipient sees the status timeline and one simulated notification entry. Replaying a delivery event key does not create a second event.
-2. **Failed delivery & proof:** Mark an in-transit parcel Failed with a delay note. The no-login tracking page shows the note, and the dispatcher board and daily report include its failed attempt.
-3. **Daily manifest & status progression:** Import a partner CSV. Review imported/skipped/error counts, verify new stops on the dispatcher board, and track a parcel through status progression. Re-importing an existing ID preserves its status.
+Follow [docs/Scenario_Workflows.md](docs/Scenario_Workflows.md) for detailed customer, driver, dispatcher, and admin steps.
+
+1. **Parcel delivery & live tracking:** Share the token link from a parcel row, open it signed out, then progress Pending → In Transit → Delivered from Driver portal. The customer page refreshes and shows event history plus one simulated notification. Replaying the same event key creates no duplicate event or notification.
+2. **Failed delivery & proof:** Record Failed with a required note. The customer page highlights the failed attempt and note; dispatcher board and daily report include the timestamp, note, failed count, and proof count. A retry preserves the earlier failed event.
+3. **Daily manifest & status progression:** Import a partner CSV and review the persisted import history, row issues, and imported/skipped totals. New rows appear in the shipment table and dispatcher board with shareable customer links. Re-imported IDs are skipped while existing status and parcel details remain unchanged.
 
 ## Security notes
 
@@ -114,7 +116,7 @@ npm run lint
 npm run build
 ```
 
-Unit tests cover manifest CSV parsing and permitted status transitions. Database integration walkthroughs need a reachable PostgreSQL instance with migrations applied.
+Unit tests cover manifest CSV parsing, parcel validation, permitted status transitions, and simulated notification content. Database integration walkthroughs need a reachable PostgreSQL instance with migrations applied.
 
 ## Render deployment
 

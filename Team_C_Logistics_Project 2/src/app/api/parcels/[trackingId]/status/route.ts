@@ -25,7 +25,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       await tx.deliveryEvent.create({ data: { eventKey: parsed.data.eventKey, trackingId: parcel.trackingId, status: parsed.data.status, proofNote: parsed.data.proof } });
       const updatedCount = await tx.parcel.updateMany({ where: { trackingId: parcel.trackingId, status: parcel.status }, data: { status: parsed.data.status, proofNote: parsed.data.proof, updatedAt: new Date() } });
       if (updatedCount.count !== 1) throw Object.assign(new Error("This parcel was updated by another dispatcher. Refresh and try again."), { status: 409 });
-      await tx.notificationLog.create({ data: { eventKey: parsed.data.eventKey, trackingId: parcel.trackingId, message: statusMessage(parcel.trackingId, parsed.data.status, parsed.data.proof) } });
+      await tx.notificationLog.create({ data: { eventKey: parsed.data.eventKey, trackingId: parcel.trackingId, message: statusMessage(parcel.trackingId, parsed.data.status) } });
       return { duplicateEvent: false, status: parsed.data.status };
     });
     return NextResponse.json({ ...result, notification: { mode: notificationMode(), sent: 0 } });
