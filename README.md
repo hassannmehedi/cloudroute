@@ -11,6 +11,7 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
 - Dispatcher board with stop assignments, failed delivery proof notes, and fresh driver GPS locations on an OpenStreetMap view.
 - Driver portal to progress assigned parcels, record failed attempt notes, retry a failed parcel, and opt in or out of location sharing.
 - Public home page at `/` opens parcel tracking immediately, with staff sign-in at `/login`. Customers can enter a tracking ID without an account; while the parcel is In Transit, its page shows a rounded, approximate courier location when a fresh driver fix (under two minutes old) is available. Tracking pages refresh every 20 seconds and omit recipient name, exact address, email, and phone.
+- The public home page introduces the platform and links to distinct `/driver`, `/dispatcher`, and `/overview` workspaces. All workspaces use the same shipment records and API; role-based access limits each user to their permitted tools.
 - Shipment creation, status history, event-level idempotency, customer notification log, and duplicate event protection.
 - Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, persisted import history, and existing parcel status preservation.
 - Daily performance report, CSV export, and failed attempt evidence.

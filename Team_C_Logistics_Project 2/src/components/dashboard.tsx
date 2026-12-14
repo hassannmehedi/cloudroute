@@ -59,6 +59,14 @@ export default function Dashboard({initialSection="overview"}:{initialSection?:S
  useEffect(()=>{const first=window.setTimeout(()=>load().catch(e=>setError(e.message)).finally(()=>setAuthChecked(true)),0);const timer=setInterval(()=>load().catch(()=>{}),18000);return()=>{clearTimeout(first);clearInterval(timer)}},[load]);
  useEffect(()=>{const onPopState=()=>{const pathSection=window.location.pathname==="/"?"overview":window.location.pathname.slice(1);if(menus.some(item=>item.id===pathSection))setSection(pathSection as Section)};window.addEventListener("popstate",onPopState);return()=>window.removeEventListener("popstate",onPopState)},[]);
  const role=user?.role;
+ useEffect(()=>{
+   if(!role)return;
+   const requested=menus.find(item=>item.id===section);
+   if(requested?.roles&&!requested.roles.includes(role)){
+     const fallback:Section=role==="DRIVER"?"driver":role==="DISPATCHER"?"dispatcher":"overview";
+     router.replace(`/${fallback}`);
+   }
+ },[role,section,router]);
  useEffect(()=>{if(!role||role==="DRIVER"||section!=="shipments")return;let active=true;const refresh=()=>loadManifests().catch(e=>{if(active)setError((e as Error).message)});void refresh();const timer=window.setInterval(refresh,30000);return()=>{active=false;window.clearInterval(timer)}},[role,section,loadManifests]);
  useEffect(()=>{if(!role||role==="DRIVER"||section!=="dispatcher")return;let active=true;const refresh=()=>api<LocationFix[]>("/api/driver/location").then(value=>{if(active)setLocations(value)}).catch(()=>{});void refresh();const timer=window.setInterval(refresh,8000);return()=>{active=false;window.clearInterval(timer)}},[role,section]);
  useEffect(()=>()=>{if(geoWatch.current!==null&&navigator.geolocation)navigator.geolocation.clearWatch(geoWatch.current)},[]);
