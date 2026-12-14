@@ -22,7 +22,7 @@ const CustomerLocationMap = dynamic(() => import("@/components/customer-location
   loading: () => <div className="customer-location-map-loading">Loading map…</div>
 });
 
-export default function TrackingPage({ trackingId: initial = "" }: { trackingId?: string }) {
+export default function TrackingPage({ trackingId: initial = "", compact = false }: { trackingId?: string; compact?: boolean }) {
   const [trackingId, setTrackingId] = useState(initial);
   const [result, setResult] = useState<Tracking | null>(null);
   const [error, setError] = useState("");
@@ -68,9 +68,9 @@ export default function TrackingPage({ trackingId: initial = "" }: { trackingId?
   const progress = result ? failed ? 2 : Math.max(0, progressSteps.indexOf(result.status)) : 0;
 
   return (
-    <main style={{ minHeight: "100vh", padding: "25px 14px", background: "radial-gradient(circle at 75% 0%,#e8f5f5 0,transparent 30%),#f6f8fb" }}>
+    <main className={compact ? "tracking-embed" : undefined} style={{ minHeight: compact ? "auto" : "100vh", padding: compact ? "12px 14px 28px" : "25px 14px", background: "radial-gradient(circle at 75% 0%,#e8f5f5 0,transparent 30%),#f6f8fb" }}>
       <div className="tracking-card">
-        <div className="tracking-logo"><span className="brand-mark"><Truck size={18} /></span><div>CloudRoute<div className="brand-sub" style={{ color: "#8291a0" }}>Team C · Mehedi & Friends</div></div></div>
+        {!compact && <div className="tracking-logo"><span className="brand-mark"><Truck size={18} /></span><div>CloudRoute<div className="brand-sub" style={{ color: "#8291a0" }}>Team C · Mehedi & Friends</div></div></div>}
         <div className="tracking-hero">
           <div className="eyebrow" style={{ color: "#79dbce" }}>Customer parcel tracking</div>
           <h1>Where is your delivery?</h1>
