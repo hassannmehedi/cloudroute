@@ -28,8 +28,8 @@ These walkthroughs cover the Customer, Driver, Dispatcher, and Admin views. Cust
 
 ## Customer tracking entry points
 
-- Public tracking lookup: `/track`.
-- Customer location: customers need no account and can enter the tracking ID at `/track` or use the secure link. The map shows only a location rounded to approximately 100 m, only during active transit and fresh driver sharing.
+- Public home and tracking lookup: `/`. Staff sign-in: `/login`. Customers enter a tracking ID directly on the home page or open a shipment's link.
+- Customer location: customers need no account and can enter the tracking ID on the home page or use the secure link. The map shows only a location rounded to approximately 100 m, only during active transit and fresh driver sharing.
 - Every shipment receives a token-based share link; shipment rows include a copy-link action.
 - Staff navigation also has a **Customer tracking** link that opens the public tracker in a separate tab.
 - The customer page refreshes a visible parcel every 20 seconds and retains its last result if a background refresh temporarily fails.

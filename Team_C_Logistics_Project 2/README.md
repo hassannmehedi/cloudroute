@@ -10,7 +10,7 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
 - Operations dashboard with current shipment totals, activity, and status charts.
 - Dispatcher board with stop assignments, failed delivery proof notes, and fresh driver GPS locations on an OpenStreetMap view.
 - Driver portal to progress assigned parcels, record failed attempt notes, retry a failed parcel, and opt in or out of location sharing.
-- Customer tracking section at `/track`, available through a shipment's secure copy-link or by entering its tracking ID. No login required; while the parcel is In Transit, both methods show a rounded, approximate courier location when a fresh driver fix (under two minutes old) is available. The page refreshes every 20 seconds and omits recipient name, exact address, email, and phone.
+- Public home page at `/` opens parcel tracking immediately, with staff sign-in at `/login`. Customers can enter a tracking ID without an account; while the parcel is In Transit, its page shows a rounded, approximate courier location when a fresh driver fix (under two minutes old) is available. Tracking pages refresh every 20 seconds and omit recipient name, exact address, email, and phone.
 - Shipment creation, status history, event-level idempotency, customer notification log, and duplicate event protection.
 - Daily partner manifest CSV import with quoted field support, duplicate detection, row-level results, persisted import history, and existing parcel status preservation.
 - Daily performance report, CSV export, and failed attempt evidence.
@@ -62,7 +62,7 @@ CloudRoute is a responsive logistics operations workspace for courier admins, di
    npm run dev
    ```
 
-   Open [http://localhost:3000](http://localhost:3000). Health is available at `/api/health`; customer tracking is at `/track`.
+   Open [http://localhost:3000](http://localhost:3000). The home page has customer tracking; staff sign-in is at `/login`. Health is available at `/api/health`.
 
 ## Environment variables
 
