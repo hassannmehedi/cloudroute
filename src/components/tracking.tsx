@@ -65,7 +65,8 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
   }, [result, lookup]);
 
   const failed = result?.status === "Failed";
-  const progress = result ? failed ? 2 : Math.max(0, progressSteps.indexOf(result.status)) : 0;
+  const cancelled = result?.status === "Cancelled";
+  const progress = result ? cancelled ? -1 : failed ? 2 : Math.max(0, progressSteps.indexOf(result.status)) : 0;
 
   return (
     <main className={compact ? "tracking-embed" : undefined} style={{ minHeight: compact ? "auto" : "100vh", padding: compact ? "12px 14px 28px" : "25px 14px", background: "radial-gradient(circle at 75% 0%,#e8f5f5 0,transparent 30%),#f6f8fb" }}>
@@ -101,6 +102,7 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
           {refreshError && <div className="notice" role="status" style={{ marginTop: 10 }}>The last refresh could not reach CloudRoute. Your current result is still shown; retry your tracking link in a moment.</div>}
 
           {failed && <div className="notice tracking-failed" role="status" style={{ marginTop: 14 }}><AlertTriangle size={15} /><div><b>Delivery attempt missed</b><br />The courier recorded a failed attempt. See the delivery note and latest event below.</div></div>}
+          {cancelled && <div className="notice tracking-cancelled" role="status" style={{ marginTop: 14 }}><b>This shipment was cancelled.</b><br />Contact the sender if you need more information.</div>}
           {result.proof && <div className="notice" style={{ marginTop: 14 }}><b>Latest delivery note</b><br />{result.proof}</div>}
 
           {result.status === "In Transit" && <section className="customer-location-panel" aria-label="Live parcel location">

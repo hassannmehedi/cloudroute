@@ -10,6 +10,12 @@ These walkthroughs cover the Customer, Driver, Dispatcher, and Admin views. Cust
 4. Mark the parcel delivered with an optional proof note. The customer sees **Delivered**, the latest note, and one simulated notification record. No external message is sent.
 5. Use **Retry last update** in the Driver portal to replay the same event key. CloudRoute ignores the duplicate event and does not add a second notification. The dispatcher board reflects the delivered status.
 
+## Edit or cancel a shipment
+
+1. As an Admin or Dispatcher, open **Shipments & manifest** or the **Dispatcher board** and find the parcel.
+2. Choose **Edit** to update the recipient, address, driver, email, or phone. Delivered or cancelled shipments are locked from edits.
+3. Choose **Cancel** and confirm to cancel a parcel that has not been delivered. CloudRoute records a Cancelled event, clears its live driver location, and shows the cancelled state on the customer tracking page.
+
 ## Scenario 2 — Failed delivery and proof capture
 
 1. Start with an **In Transit** parcel. In **Driver portal**, enter a delay or failed-attempt note; a note is required to record a failure.
