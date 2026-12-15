@@ -27,7 +27,9 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cancelAlertOpen, setCancelAlertOpen] = useState(false);
   const lookupKey = useRef(initial);
+  const cancelledAlertFor = useRef<string | null>(null);
   const trackingInput = useRef<HTMLInputElement>(null);
 
   const lookup = useCallback(async (id: string, keepCurrent = false) => {
@@ -39,6 +41,10 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Parcel was not found");
       setResult(data);
+      if (data.status === "Cancelled" && cancelledAlertFor.current !== data.trackingId) {
+        cancelledAlertFor.current = data.trackingId;
+        setCancelAlertOpen(true);
+      }
       if (!keepCurrent) setTrackingId(data.trackingId);
       setRefreshError("");
     } catch (cause) {
@@ -73,6 +79,8 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
     setRefreshError("");
     setTrackingId("");
     lookupKey.current = "";
+    cancelledAlertFor.current = null;
+    setCancelAlertOpen(false);
     requestAnimationFrame(() => trackingInput.current?.focus());
   }
   const Container = compact ? "div" : "main";
@@ -133,6 +141,15 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
 
         <div style={{ borderTop: "1px solid #edf1f5", marginTop: 22, paddingTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}><button type="button" className="button" onClick={trackAnother}><Search size={12} /> Track another parcel</button><span className="hint">No sign-in required</span></div>
       </div>
+      {cancelAlertOpen && result?.status === "Cancelled" && <div className="tracking-alert-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setCancelAlertOpen(false); }}>
+        <section className="tracking-cancel-alert" role="alertdialog" aria-modal="true" aria-labelledby="tracking-cancel-title" aria-describedby="tracking-cancel-description">
+          <span className="tracking-cancel-alert-icon"><AlertTriangle size={22}/></span>
+          <div className="eyebrow">Parcel update</div>
+          <h2 id="tracking-cancel-title">This parcel was cancelled</h2>
+          <p id="tracking-cancel-description">Tracking ID <b>{result.trackingId}</b> has been cancelled. Contact the sender if you need more information.</p>
+          <button className="button button-primary" onClick={() => setCancelAlertOpen(false)}>Got it</button>
+        </section>
+      </div>}
     </Container>
   );
 }
