@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { parcelInput } from "@/lib/validation";
+import { manifestParcelInput } from "@/lib/validation";
 import { z } from "zod";
 
 const manifestEnvelope = z.object({
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   let skipped = 0;
   const errors: { row: number; trackingId: string; reason: string }[] = [];
   for (const [index, raw] of rows.entries()) {
-    const parsedRow = parcelInput.safeParse(raw);
+    const parsedRow = manifestParcelInput.safeParse(raw);
     if (!parsedRow.success) {
       skipped++;
       const trackingId = raw && typeof raw === "object" && "trackingId" in raw ? String(raw.trackingId).slice(0, 40) : "—";

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { AlertTriangle, Bell, CheckCircle2, Clock3, Search, Truck } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Clock3, Package, PackageCheck, Search, Truck } from "lucide-react";
 
 type Tracking = {
   trackingId: string;
@@ -29,6 +28,7 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
   const [refreshError, setRefreshError] = useState("");
   const [busy, setBusy] = useState(false);
   const lookupKey = useRef(initial);
+  const trackingInput = useRef<HTMLInputElement>(null);
 
   const lookup = useCallback(async (id: string, keepCurrent = false) => {
     if (!keepCurrent) lookupKey.current = id.trim();
@@ -67,9 +67,18 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
   const failed = result?.status === "Failed";
   const cancelled = result?.status === "Cancelled";
   const progress = result ? cancelled ? -1 : failed ? 2 : Math.max(0, progressSteps.indexOf(result.status)) : 0;
+  function trackAnother() {
+    setResult(null);
+    setError("");
+    setRefreshError("");
+    setTrackingId("");
+    lookupKey.current = "";
+    requestAnimationFrame(() => trackingInput.current?.focus());
+  }
+  const Container = compact ? "div" : "main";
 
   return (
-    <main className={compact ? "tracking-embed" : undefined} style={{ minHeight: compact ? "auto" : "100vh", padding: compact ? "12px 14px 28px" : "25px 14px", background: "radial-gradient(circle at 75% 0%,#e8f5f5 0,transparent 30%),#f6f8fb" }}>
+    <Container className={compact ? "tracking-embed" : undefined} style={{ minHeight: compact ? "auto" : "100vh", padding: compact ? "12px 14px 28px" : "25px 14px", background: "radial-gradient(circle at 75% 0%,#e8f5f5 0,transparent 30%),#f6f8fb" }}>
       <div className="tracking-card">
         {!compact && <div className="tracking-logo"><span className="brand-mark"><Truck size={18} /></span><div>CloudRoute<div className="brand-sub" style={{ color: "#8291a0" }}>Team C · Mehedi & Friends</div></div></div>}
         <div className="tracking-hero">
@@ -77,7 +86,7 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
           <h1>Where is your delivery?</h1>
           <div style={{ fontSize: 10, color: "#c6d8e5" }}>Open your sender&apos;s tracking link or enter a tracking number. No account is needed.</div>
           <form className="tracking-form" onSubmit={event => { event.preventDefault(); void lookup(trackingId); }}>
-            <input aria-label="Tracking ID" value={trackingId} onChange={event => setTrackingId(event.target.value)} placeholder="e.g. CR-1002" required />
+            <input ref={trackingInput} className="tracking-id-input" aria-label="Tracking ID" value={trackingId} onChange={event => setTrackingId(event.target.value)} placeholder="Enter tracking ID (e.g. CR-1002)" required />
             <button className="button button-primary" disabled={busy}><Search size={13} />{busy ? "Checking…" : "Track parcel"}</button>
           </form>
         </div>
@@ -92,8 +101,9 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
           <div className="timeline" aria-label={`Parcel status: ${result.status}`}>
             {progressSteps.map((step, index) => {
               const failedStep = failed && index === 2;
-              return <div key={step} className={`timeline-step ${progress >= index ? "done" : ""} ${failedStep ? "failed" : ""}`}>
-                <div className="timeline-dot" />
+              const StepIcon = failedStep ? AlertTriangle : index === 2 ? PackageCheck : index === 1 ? Truck : Package;
+              return <div key={step} className={`timeline-step ${progress >= index ? "done" : ""} ${progress === index ? "current" : ""} ${failedStep ? "failed" : ""} ${result.status === "Delivered" && index === 2 ? "delivered-step" : ""}`}>
+                <div className="timeline-dot"><StepIcon size={12}/></div>
                 <div className="timeline-label">{failedStep ? "Delivery attempt failed" : step}</div>
               </div>;
             })}
@@ -121,8 +131,8 @@ export default function TrackingPage({ trackingId: initial = "", compact = false
           </section>
         </section>}
 
-        <div style={{ borderTop: "1px solid #edf1f5", marginTop: 22, paddingTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}><Link href="/track" className="button"><Search size={12} /> Track another parcel</Link><span className="hint">No sign-in required</span></div>
+        <div style={{ borderTop: "1px solid #edf1f5", marginTop: 22, paddingTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}><button type="button" className="button" onClick={trackAnother}><Search size={12} /> Track another parcel</button><span className="hint">No sign-in required</span></div>
       </div>
-    </main>
+    </Container>
   );
 }
