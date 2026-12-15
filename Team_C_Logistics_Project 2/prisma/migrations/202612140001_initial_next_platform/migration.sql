@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS parcels (
   customer_name TEXT NOT NULL,
   address TEXT NOT NULL,
   driver_name TEXT NOT NULL DEFAULT 'Unassigned',
-  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','In Transit','Delivered','Failed')),
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','In Transit','Delivered','Failed','Cancelled')),
   proof_note TEXT NOT NULL DEFAULT '',
   customer_email TEXT NOT NULL DEFAULT '',
   customer_phone TEXT NOT NULL DEFAULT '',
@@ -19,7 +19,7 @@ CREATE INDEX IF NOT EXISTS parcels_driver_status_idx ON parcels(driver_name, sta
 CREATE TABLE IF NOT EXISTS delivery_events (
   id BIGSERIAL PRIMARY KEY, event_key TEXT NOT NULL UNIQUE,
   tracking_id TEXT NOT NULL REFERENCES parcels(tracking_id) ON DELETE CASCADE,
-  status TEXT NOT NULL CHECK (status IN ('Pending','In Transit','Delivered','Failed')),
+  status TEXT NOT NULL CHECK (status IN ('Pending','In Transit','Delivered','Failed','Cancelled')),
   proof_note TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS delivery_events_tracking_created_idx ON delivery_events(tracking_id, created_at DESC);

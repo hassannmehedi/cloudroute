@@ -39,6 +39,7 @@ try {
     }
     console.info("Applied additive CloudRoute schema to the existing parcel database.");
     execFileSync(process.execPath, [prismaCli, "migrate", "resolve", "--applied", migrationName], { stdio: "inherit" });
+    execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], { stdio: "inherit" });
   } else {
     execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], { stdio: "inherit" });
   }
